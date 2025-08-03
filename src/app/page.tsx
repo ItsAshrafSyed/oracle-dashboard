@@ -10,6 +10,7 @@ type StreamData = Record<
 		pyth?: number
 		diff?: number
 		diffPercent?: number
+		maxDiffPercent?: number
 	}
 >
 
@@ -34,7 +35,7 @@ export default function Home() {
 						lastEntry.pyth !== priceData.pyth
 					) {
 						updatedHistory[symbol] = [
-							...updatedHistory[symbol].slice(-10),
+							...updatedHistory[symbol].slice(-20),
 							{
 								time: new Date().toISOString(),
 								internal: priceData.internal,
@@ -66,48 +67,54 @@ export default function Home() {
 					</div>
 				</div>
 			</div>
-			{Object.entries(history).map(([symbol, priceHistory]) => (
-				<div key={symbol}>
-					<h1 className="text-2xl font-bold mb-1">{symbol}</h1>
-					<div className="flex flex-row gap-4 text-sm text-gray-300 mb-4">
-						<div>
-							<span className="text-white">Last updated:</span>{" "}
-							{new Date(lastUpdated.current).toLocaleTimeString()}
+			{Object.entries(history).map(([symbol, priceHistory]) => {
+				return (
+					<div key={symbol}>
+						<h1 className="text-2xl font-bold mb-1">{symbol}</h1>
+						<div className="text-xs text-yellow-300 text-right mb-1">
+							Max Δ% (60m):
+							{priceHistory.length > 0 && data ? data[symbol]?.maxDiffPercent?.toFixed(6) : "N/A"}
 						</div>
-						<div>
-							<span className="text-[#34d399]">Internal:</span>{" "}
-							<span className="text-white">
-								{priceHistory[priceHistory.length - 1]?.internal?.toFixed(6) ?? "N/A"}
-							</span>
+						<div className="flex flex-row gap-4 text-sm text-gray-300 mb-4">
+							<div>
+								<span className="text-white">Last updated:</span>{" "}
+								{new Date(lastUpdated.current).toLocaleTimeString()}
+							</div>
+							<div>
+								<span className="text-[#34d399]">Internal:</span>{" "}
+								<span className="text-white">
+									{priceHistory[priceHistory.length - 1]?.internal?.toFixed(6) ?? "N/A"}
+								</span>
+							</div>
+							<div>
+								<span className="text-[#7c3aed]">Pyth:</span>{" "}
+								<span className="text-white">
+									{priceHistory[priceHistory.length - 1]?.pyth?.toFixed(6) ?? "N/A"}
+								</span>
+							</div>
+							<div>
+								<span className="text-red-400">Difference:</span>{" "}
+								<span className="text-white">
+									{priceHistory[priceHistory.length - 1]?.diff?.toFixed(6) ?? "N/A"}
+								</span>{" "}
+								(
+								<span className="text-white">
+									{priceHistory[priceHistory.length - 1]?.diffPercent?.toFixed(6) ?? "N/A"}%
+								</span>
+								)
+							</div>
 						</div>
-						<div>
-							<span className="text-[#7c3aed]">Pyth:</span>{" "}
-							<span className="text-white">
-								{priceHistory[priceHistory.length - 1]?.pyth?.toFixed(6) ?? "N/A"}
-							</span>
-						</div>
-						<div>
-							<span className="text-red-400">Difference:</span>{" "}
-							<span className="text-white">
-								{priceHistory[priceHistory.length - 1]?.diff?.toFixed(6) ?? "N/A"}
-							</span>{" "}
-							(
-							<span className="text-white">
-								{priceHistory[priceHistory.length - 1]?.diffPercent?.toFixed(6) ?? "N/A"}%
-							</span>
-							)
-						</div>
+						<PriceChart
+							token={symbol}
+							data={priceHistory}
+							series={[
+								{ key: "internal", color: "#34d399" },
+								{ key: "pyth", color: "#7c3aed" },
+							]}
+						/>
 					</div>
-					<PriceChart
-						token={symbol}
-						data={priceHistory}
-						series={[
-							{ key: "internal", color: "#34d399" },
-							{ key: "pyth", color: "#7c3aed" },
-						]}
-					/>
-				</div>
-			))}
+				)
+			})}
 		</div>
 	)
 }
