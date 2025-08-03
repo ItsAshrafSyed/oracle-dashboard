@@ -15,7 +15,7 @@ type StreamData = Record<
 >
 
 export default function Home() {
-	const data = useSSE<StreamData>("http://localhost:8000/prices/stream")
+	const data = useSSE<StreamData>(process.env.NEXT_PUBLIC_STREAM_URL as string)
 	const [history, setHistory] = useState<Record<string, any[]>>({})
 	const lastUpdated = useRef(Date.now())
 
@@ -35,7 +35,7 @@ export default function Home() {
 						lastEntry.pyth !== priceData.pyth
 					) {
 						updatedHistory[symbol] = [
-							...updatedHistory[symbol].slice(-20),
+							...updatedHistory[symbol].slice(-30),
 							{
 								time: new Date().toISOString(),
 								internal: priceData.internal,
