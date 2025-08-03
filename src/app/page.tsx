@@ -1,103 +1,113 @@
-import Image from "next/image";
+"use client"
+import { useSSE } from "./hooks/useSSE"
+import { useEffect, useRef, useState } from "react"
+import { PriceChart } from "./components/PriceChart"
+
+type StreamData = Record<
+	string,
+	{
+		internal?: number
+		pyth?: number
+		diff?: number
+		diffPercent?: number
+	}
+>
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+	const data = useSSE<StreamData>("http://localhost:8000/prices/stream")
+	const [history, setHistory] = useState<Record<string, any[]>>({})
+	const lastUpdated = useRef(Date.now())
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
-  );
+	useEffect(() => {
+		if (data) {
+			setHistory((prevHistory) => {
+				const updatedHistory = { ...prevHistory }
+
+				Object.entries(data).forEach(([symbol, priceData]) => {
+					if (!updatedHistory[symbol]) {
+						updatedHistory[symbol] = []
+					}
+					const lastEntry = updatedHistory[symbol][updatedHistory[symbol].length - 1]
+					if (
+						!lastEntry ||
+						lastEntry.internal !== priceData.internal ||
+						lastEntry.pyth !== priceData.pyth
+					) {
+						updatedHistory[symbol] = [
+							...updatedHistory[symbol].slice(-10),
+							{
+								time: new Date().toISOString(),
+								internal: priceData.internal,
+								pyth: priceData.pyth,
+								diff: priceData.diff,
+								diffPercent: priceData.diffPercent,
+							},
+						]
+					}
+				})
+
+				return updatedHistory
+			})
+			lastUpdated.current = Date.now()
+		}
+	}, [data])
+
+	return (
+		<div className="min-h-screen bg-black text-white p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+			<div className="col-span-1 md:col-span-2 mb-4">
+				<div className="flex gap-4 text-sm text-gray-300">
+					<div className="flex items-center gap-2">
+						<div className="w-4 h-2 bg-[#34d399] rounded" />
+						Internal
+					</div>
+					<div className="flex items-center gap-2">
+						<div className="w-4 h-2 bg-[#7c3aed] rounded" />
+						Pyth
+					</div>
+				</div>
+			</div>
+			{Object.entries(history).map(([symbol, priceHistory]) => (
+				<div key={symbol}>
+					<h1 className="text-2xl font-bold mb-1">{symbol}</h1>
+					<div className="flex flex-row gap-4 text-sm text-gray-300 mb-4">
+						<div>
+							<span className="text-white">Last updated:</span>{" "}
+							{new Date(lastUpdated.current).toLocaleTimeString()}
+						</div>
+						<div>
+							<span className="text-[#34d399]">Internal:</span>{" "}
+							<span className="text-white">
+								{priceHistory[priceHistory.length - 1]?.internal?.toFixed(6) ?? "N/A"}
+							</span>
+						</div>
+						<div>
+							<span className="text-[#7c3aed]">Pyth:</span>{" "}
+							<span className="text-white">
+								{priceHistory[priceHistory.length - 1]?.pyth?.toFixed(6) ?? "N/A"}
+							</span>
+						</div>
+						<div>
+							<span className="text-red-400">Difference:</span>{" "}
+							<span className="text-white">
+								{priceHistory[priceHistory.length - 1]?.diff?.toFixed(6) ?? "N/A"}
+							</span>{" "}
+							(
+							<span className="text-white">
+								{priceHistory[priceHistory.length - 1]?.diffPercent?.toFixed(6) ?? "N/A"}%
+							</span>
+							)
+						</div>
+					</div>
+					<PriceChart
+						token={symbol}
+						data={priceHistory}
+						series={[
+							{ key: "internal", color: "#34d399" },
+							{ key: "pyth", color: "#7c3aed" },
+						]}
+					/>
+				</div>
+			))}
+		</div>
+	)
 }
